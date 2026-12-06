@@ -1,0 +1,63 @@
+# =====================================================================================================
+# KEV APP: DAILY GITHUB ACTIONS WORKFLOW — .github/workflows/daily.yml — v1
+# -----------------------------------------------------------------------------------------------------
+# Runs every day at 13:17 UTC (7:17 am Central): fetch new CVEs -> score -> EPSS -> KEV scorecard -> dashboard.
+# Also runs on demand: Actions tab -> "KEV daily update" -> Run workflow.
+# Installs the SAME Python and package versions the model was trained with (read from model_card.json),
+# so the saved model always loads correctly.
+# The dashboard is attached to every run as a download ("dashboard" under Artifacts).
+# =====================================================================================================
+name: KEV daily update
+
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kev-daily
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read Python and package versions from the model card
+        id: card
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch -q --depth 1 origin data
+            git show origin/data:model/model_card.json > card.json
+          else
+            cp kev_app/model/model_card.json card.json
+          fi
+          echo "python=$(jq -r '.python' card.json | cut -d. -f1,2)" >> "$GITHUB_OUTPUT"
+          jq -r '.packages | to_entries[] | select(.value != "unknown") | "\(.key)==\(.value)"' card.json > requirements.txt
+          echo "Python $(jq -r '.python' card.json)"; cat requirements.txt
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ steps.card.outputs.python }}
+
+      - name: Install packages
+        run: pip install --quiet -r requirements.txt
+
+      - name: Run the KEV app (steps 2-6) and save state
+        env:
+          STATE_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+        run: bash run_daily.sh
+
+      - name: Attach the dashboard to this run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard
+          path: kev_app/site/index.html
+          retention-days: 30
+          if-no-files-found: warn
