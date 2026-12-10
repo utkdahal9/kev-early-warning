@@ -1,5 +1,5 @@
 # =====================================================================================================
-# KEV APP: ALL STEPS IN ONE — kev_app_all.py — v2
+# KEV APP: ALL STEPS IN ONE — kev_app_all.py — v3
 # -----------------------------------------------------------------------------------------------------
 # KEV Early Warning app, Steps 1-6 in one script. Replaces train_model.py, backfill_store.py,
 # fetch_new_cves.py, score_daily.py (now v2 fixes included), update_epss.py, kev_scorecard.py and
@@ -8,6 +8,9 @@
 # v2: text model seed fixed (random_state=0) so every retrain is exactly reproducible; the script exits
 #     with an error if the final check has a FAIL (GitHub then marks the run failed and keeps yesterday's data);
 #     runs unchanged on Kaggle and in GitHub Actions (run_daily.sh).
+# v3: dashboard rewritten for general readers: plain-language intro, "Does it work?" chart (this model vs
+#     CVSS vs EPSS), risk levels in words, age-group tabs, outcome badges, glossary, show-more paging;
+#     removed the "Research prototype" label, the script version and "(in preparation)" from the page.
 #
 #   STEP 1  train      production model (paper's M3-reg, 5-seed ensemble) on CVEs published
 #                      2010-01-01 .. snapshot - 90 days (Option B); reference set = the last 90 days
@@ -60,7 +63,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 warnings.filterwarnings("ignore")
-VERSION = "kev_app_all.py v2"
+VERSION = "kev_app_all.py v3"
 
 # ================================================================== paths and sources
 KAGGLE_IN = "/kaggle/input/datasets/utkarshadahal/cve-kev-epss"
@@ -733,134 +736,262 @@ PAGE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KEV Early Warning — research prototype</title>
+<title>KEV Early Warning — which new vulnerabilities are likely to be attacked?</title>
+<meta name="description" content="A daily ranking of newly published software vulnerabilities by how likely they are to be exploited by attackers and added to CISA's Known Exploited Vulnerabilities catalog.">
 <style>
   :root { --ink:#1d2330; --muted:#5d6675; --line:#e3e6eb; --bg:#f7f8fa; --card:#fff; --accent:#1f6feb;
-          --accent-soft:#e7f0fe; --warn:#9a6700; --warn-soft:#fff4d6; }
+          --accent-soft:#e7f0fe; --neutral:#a3abb8; --warn:#8a5a00; --warn-soft:#fff4d6;
+          --good:#1a7f37; --good-soft:#e6f4ea; --bad:#9a3b2e; --bad-soft:#fbeae7; }
   @media (prefers-color-scheme: dark) {
     :root { --ink:#e6e9ef; --muted:#9aa3b2; --line:#2c3340; --bg:#12161d; --card:#1a1f28; --accent:#5b9bff;
-            --accent-soft:#1c2a42; --warn:#e3b341; --warn-soft:#2e2715; } }
+            --accent-soft:#1c2a42; --neutral:#5d6675; --warn:#e3b341; --warn-soft:#2e2715;
+            --good:#4cc26a; --good-soft:#16291c; --bad:#f08a78; --bad-soft:#33201c; } }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  header { padding:20px 28px 12px; border-bottom:1px solid var(--line); background:var(--card); }
-  h1 { margin:0 0 4px; font-size:22px; } h2 { font-size:17px; margin:0 0 4px; }
-  .sub { color:var(--muted); font-size:13px; }
-  .notice { margin-top:10px; padding:8px 12px; border-radius:6px; background:var(--warn-soft); color:var(--ink); font-size:13px; }
-  main { padding:18px 28px 40px; max-width:1400px; }
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:18px; }
-  .kpi { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
-  .kpi .v { font-size:24px; font-weight:650; } .kpi .l { color:var(--muted); font-size:12.5px; }
-  .kpi .v.acc { color:var(--accent); }
-  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:18px; }
-  .tabs { display:flex; gap:6px; margin:10px 0; flex-wrap:wrap; }
-  .tabs button { border:1px solid var(--line); background:var(--bg); color:var(--ink); padding:6px 12px; border-radius:16px; cursor:pointer; font-size:13px; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:24px 28px 18px; border-bottom:1px solid var(--line); background:var(--card); }
+  .wrapw { max-width:1200px; margin:0 auto; }
+  h1 { margin:0; font-size:26px; letter-spacing:-.01em; }
+  .tagline { font-size:17px; color:var(--muted); margin:2px 0 6px; }
+  .updated { font-size:13px; color:var(--muted); }
+  main { padding:20px 28px 40px; }
+  h2 { font-size:19px; margin:0 0 4px; } h3 { font-size:15px; margin:0 0 4px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:18px; }
+  .lead { color:var(--muted); margin:0 0 12px; max-width:860px; }
+  .intro { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .intro div { background:var(--bg); border-radius:8px; padding:12px 14px; }
+  .intro b { display:block; margin-bottom:2px; }
+  .intro p { margin:0; color:var(--muted); font-size:14px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .kpi { background:var(--bg); border-radius:8px; padding:12px 14px; }
+  .kpi .v { font-size:28px; font-weight:650; line-height:1.2; } .kpi .v.acc { color:var(--accent); }
+  .kpi .l { color:var(--muted); font-size:13.5px; }
+  .answer { font-size:16px; margin:4px 0 14px; max-width:900px; }
+  .answer b { color:var(--accent); }
+  .bars { max-width:720px; }
+  .brow { display:grid; grid-template-columns:200px 1fr 56px; align-items:center; gap:10px; margin:8px 0; cursor:default; }
+  .brow .name { font-size:14px; }
+  .brow .name small { display:block; color:var(--muted); font-size:12px; }
+  .track { height:22px; position:relative; background:var(--bg); border-radius:0 4px 4px 0; }
+  .fill { height:22px; border-radius:0 4px 4px 0; background:var(--neutral); }
+  .fill.main { background:var(--accent); }
+  .brow .val { font-weight:650; text-align:right; font-variant-numeric:tabular-nums; }
+  .brow:hover .fill { filter:brightness(1.08); }
+  .axisnote { color:var(--muted); font-size:12.5px; margin-top:6px; }
+  .caveat { color:var(--muted); font-size:13px; margin-top:10px; max-width:900px; }
+  .tabs { display:flex; gap:6px; margin:12px 0 6px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--line); background:var(--bg); color:var(--ink); padding:7px 14px; border-radius:18px; cursor:pointer; font-size:14px; }
   .tabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
-  .explain { color:var(--muted); font-size:13px; margin:2px 0 8px; }
-  input[type=search] { width:340px; max-width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
-  .wrap { overflow-x:auto; }
-  table { border-collapse:collapse; width:100%; font-size:13px; }
-  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
+  .explain { color:var(--muted); font-size:14px; margin:6px 0 10px; }
+  input[type=search] { width:360px; max-width:100%; padding:8px 11px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); font-size:14px; }
+  .tablewrap { overflow-x:auto; margin-top:10px; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12.5px; position:sticky; top:0; background:var(--card); }
+  th small { display:block; font-weight:400; }
   td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
-  .badge { display:inline-block; padding:1px 7px; border-radius:10px; font-size:12px; white-space:nowrap; background:var(--bg); border:1px solid var(--line); }
-  .badge.t1 { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .badge.t5 { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
-  .badge.ics { background:var(--warn-soft); color:var(--warn); border-color:var(--warn-soft); }
-  .why { color:var(--muted); font-size:12.5px; }
-  .bar { display:inline-block; height:8px; border-radius:4px; background:var(--accent); vertical-align:middle; margin-right:6px; }
-  footer { color:var(--muted); font-size:12px; padding:0 28px 30px; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; white-space:nowrap; border:1px solid var(--line); background:var(--bg); }
+  .lvl-vh { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .lvl-h { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
+  .ics { background:var(--warn-soft); color:var(--warn); border-color:var(--warn-soft); }
+  .out-good { background:var(--good-soft); color:var(--good); border-color:var(--good-soft); }
+  .out-mid { background:var(--warn-soft); color:var(--warn); border-color:var(--warn-soft); }
+  .out-miss { background:var(--bad-soft); color:var(--bad); border-color:var(--bad-soft); }
+  .muted { color:var(--muted); font-size:12.5px; }
+  .nw { white-space:nowrap; }
+  .rank { display:inline-block; height:7px; border-radius:0 3px 3px 0; background:var(--accent); vertical-align:middle; margin-right:6px; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:13px; color:var(--muted); margin-top:4px; }
+  .more { margin-top:8px; }
+  .more button { border:1px solid var(--line); background:var(--bg); color:var(--ink); padding:6px 12px; border-radius:6px; cursor:pointer; }
+  details { border-top:1px solid var(--line); padding:10px 0; } details:first-of-type { border-top:none; }
+  summary { cursor:pointer; font-weight:600; }
+  details p { margin:6px 0 0; color:var(--muted); max-width:900px; }
+  footer { color:var(--muted); font-size:13px; padding:0 28px 30px; }
+  @media (max-width:640px) { header, main, footer { padding-left:14px; padding-right:14px; }
+    .brow { grid-template-columns:120px 1fr 48px; } h1 { font-size:22px; } }
 </style>
 </head>
 <body>
-<header>
+<header><div class="wrapw">
   <h1>KEV Early Warning</h1>
-  <div class="sub" id="meta"></div>
-  <div class="notice">Research prototype. Ranks new CVEs by how likely they are to be added to CISA's Known Exploited
-  Vulnerabilities (KEV) catalog, using only information available at disclosure, then hands over to EPSS as exploitation
-  signals appear. A rank is a relative priority, not a probability. Always confirm with
-  <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV</a> and
-  <a href="https://www.first.org/epss/">EPSS</a>.</div>
-</header>
-<main>
+  <div class="tagline">Which newly published software vulnerabilities are most likely to be attacked?</div>
+  <div class="updated" id="updated"></div>
+</div></header>
+<main><div class="wrapw">
+
+<section>
+  <h2>What this page does</h2>
+  <div class="intro">
+    <div><b>Hundreds of new flaws every day</b><p>Software vulnerabilities are published daily as <i>CVEs</i>. Teams can't fix them all at once, and most are never used in a real attack: <span id="baseRate"></span>.</p></div>
+    <div><b>An official list of attacked flaws</b><p>The U.S. Cybersecurity and Infrastructure Security Agency (CISA) keeps the <i>Known Exploited Vulnerabilities (KEV)</i> catalog: flaws confirmed as attacked in the wild.</p></div>
+    <div><b>A ranking on day one</b><p>This page ranks every new CVE on the day it is published by how likely it is to join that list, using only what is known at publication (its description, product and severity). The riskiest come first, so they can be fixed first.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Today at a glance</h2>
   <div class="kpis" id="kpis"></div>
-  <section>
-    <h2>Watchlist</h2>
-    <div class="tabs" id="tabs"></div>
-    <div class="explain" id="stage-explain"></div>
-    <input type="search" id="q" placeholder="Filter by CVE ID, vendor or product" aria-label="Filter tables">
-    <div class="wrap"><table id="watch"></table></div>
-  </section>
-  <section>
-    <h2>Scorecard: did we see it coming?</h2>
-    <div class="explain">Every CVE this app scored that CISA later added to KEV, with the rank it had <b>on its
-    publication day</b>. <i>Live</i> = scored within 2 days of publication (a genuine forecast); <i>backfill</i> = scored
-    retrospectively. Zero-days (listed before publication) are excluded.</div>
-    <div class="wrap"><table id="hits"></table></div>
-    <div class="wrap" style="margin-top:12px"><table id="card"></table></div>
-  </section>
-</main>
-<footer id="foot"></footer>
+</section>
+
+<section>
+  <h2>Does it work?</h2>
+  <p class="answer" id="answer"></p>
+  <h3 id="barsTitle"></h3>
+  <div class="bars" id="bars"></div>
+  <div class="axisnote">Bar length = share of attacked vulnerabilities each method had placed in its top 5% on the day they were published (0–100%).</div>
+  <div class="caveat" id="caveat"></div>
+</section>
+
+<section>
+  <h2>Watchlist: what to look at first</h2>
+  <p class="lead">Vulnerabilities published in the last 90 days, highest risk first. Pick an age group. For brand-new
+  vulnerabilities only this page's model has a useful signal; as they get older, real-world activity measured by
+  <i>EPSS</i> becomes the better guide, so the ranking gradually hands over to it.</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="explain" id="stageExplain"></div>
+  <input type="search" id="q" placeholder="Search a CVE number, company or product (e.g. Cisco)" aria-label="Search">
+  <div class="legend">
+    <span><span class="badge lvl-vh">Very high</span> riskiest 1% of new CVEs</span>
+    <span><span class="badge lvl-h">High</span> riskiest 5%</span>
+    <span><span class="badge">Elevated</span> riskiest 20%</span>
+    <span><span class="badge ics">Industrial</span> factory / utility equipment: the model tends to under-rate these, so check them separately</span>
+  </div>
+  <div class="tablewrap"><table id="watch"></table></div>
+  <div class="more" id="watchMore"></div>
+</section>
+
+<section>
+  <h2>Track record: did we see it coming?</h2>
+  <p class="lead">Every vulnerability ranked here that CISA <b>later</b> confirmed as attacked, with the rank it was given on the
+  day it was published. <span class="badge out-good">Flagged high</span> = it was in the riskiest 5% on day one;
+  <span class="badge out-mid">Flagged elevated</span> = riskiest 20%; <span class="badge out-miss">Missed</span> = ranked lower.</p>
+  <div class="tablewrap"><table id="card"></table></div>
+  <div class="more" id="cardMore"></div>
+</section>
+
+<section>
+  <h2>Terms explained</h2>
+  <details><summary>CVE</summary><p>Common Vulnerabilities and Exposures: the public ID given to each software security flaw, e.g. CVE-2026-12345. Click any CVE number on this page for its official record.</p></details>
+  <details><summary>KEV catalog (CISA)</summary><p>The Known Exploited Vulnerabilities catalog, maintained by the U.S. Cybersecurity and Infrastructure Security Agency. A flaw is added only when there is reliable evidence that attackers have used it. U.S. federal agencies must fix listed flaws by a deadline, and many organisations follow it.</p></details>
+  <details><summary>Risk rank / risk level</summary><p>How this CVE compares with other recently published CVEs. "Top 2%" means it was ranked riskier than 98% of them. It is a ranking for deciding what to fix first, not a probability that it will be attacked.</p></details>
+  <details><summary>Severity (CVSS)</summary><p>The standard 0–10 score describing how bad a flaw would be if exploited. It is the most common way to prioritise, but it does not say whether anyone is likely to actually attack it, which is why it is used here as the comparison.</p></details>
+  <details><summary>EPSS</summary><p>The Exploit Prediction Scoring System from FIRST: a daily estimate of the chance that a CVE will see exploitation activity in the next 30 days. It learns from real-world attack signals, so it is strongest once a vulnerability has been public for a couple of weeks.</p></details>
+  <details><summary>"Why flagged" words</summary><p>The words in the CVE's description that raised its score the most, for example "unauthenticated", "remote code execution" or the product name. They show what the model is reacting to.</p></details>
+  <details><summary>Live forecast vs checked afterwards</summary><p>A <b>live forecast</b> was ranked by this page within two days of publication, before anyone knew it would be attacked. <b>Checked afterwards</b> means it was ranked when the page was set up, by the same model, which had never seen that vulnerability. Vulnerabilities that were already attacked before they were published (zero-days) are left out, because there was nothing to predict.</p></details>
+  <details><summary>How the ranking is made</summary><p>A machine-learning model trained on about <span id="trainN"></span> past CVEs and which of them CISA later listed. It reads the CVE description and the vendor's own severity details available on publication day. It was last trained on <span id="trainDate"></span>.</p></details>
+</section>
+
+</div></main>
+<footer><div class="wrapw" id="foot"></div></footer>
+
 <script>
 const D = __DATA__;
-const pct = v => v == null ? "" : (100 * v).toFixed(1);
 const esc = s => s == null ? "" : String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => Number(n).toLocaleString();
+const pctTxt = v => v == null ? "—" : Math.round(100 * v) + "%";
+const topTxt = p => { if (p == null) return ""; const t = (1 - p) * 100; return "Top " + (t < 1 ? Math.max(t, 0.1).toFixed(1) : Math.round(t)) + "%"; };
 const cveLink = id => `<a href="https://www.cve.org/CVERecord?id=${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
-const tierBadge = t => t === "Top 1%" ? `<span class="badge t1">Top 1%</span>` : t === "Top 5%" ? `<span class="badge t5">Top 5%</span>` : t ? `<span class="badge">${esc(t)}</span>` : "";
-const icsBadge = r => r.ics_ot ? ' <span class="badge ics" title="Industrial-control vendor: the model is known to under-rank these">ICS/OT</span>'
-  : r.ics_advisory ? ' <span class="badge" title="Coordinated by CISA ICS-CERT">ICS-CERT</span>' : "";
-const bar = v => v == null ? "" : `<span class="bar" style="width:${Math.max(2, Math.round(60 * v))}px"></span>${pct(v)}`;
+const LEVEL = {"Top 1%": ["Very high", "lvl-vh"], "Top 5%": ["High", "lvl-h"], "Top 20%": ["Elevated", ""], "Other": ["Lower", ""]};
+const level = t => { const [txt, cls] = LEVEL[t] || ["", ""]; return txt ? `<span class="badge ${cls}">${txt}</span>` : ""; };
+const icsBadge = r => r.ics_ot ? ` <span class="badge ics" title="Industrial control equipment (factories, utilities). The model tends to under-rate these.">Industrial</span>` : "";
+const rankCell = p => p == null ? "" : `<span class="nw"><span class="rank" style="width:${Math.max(2, Math.round(50 * p))}px"></span>${topTxt(p)}</span>`;
+const dateTxt = s => s ? new Date(s + "T00:00:00Z").toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric", timeZone:"UTC"}) : "";
 
-document.getElementById("meta").textContent =
-  `Updated ${D.meta.updated} UTC · ${D.meta.scored.toLocaleString()} CVEs tracked · model trained ${D.meta.model_trained} on CVEs published ${D.meta.train_window} · EPSS as of ${D.meta.epss_date || "n/a"}`;
+// ---- header + intro
+const upd = new Date(D.meta.updated_iso);
+document.getElementById("updated").textContent =
+  `Last updated ${upd.toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"})} (your time) · refreshed automatically every morning · ${fmt(D.meta.scored)} vulnerabilities tracked`;
+document.getElementById("baseRate").textContent = `historically only about 1 in ${D.meta.base_rate_1_in} ends up confirmed as attacked`;
+document.getElementById("trainN").textContent = fmt(D.meta.train_cves);
+document.getElementById("trainDate").textContent = dateTxt(D.meta.model_trained);
+
+// ---- KPIs
 const k = D.kpis;
-const kp = [
-  [k.new24h.toLocaleString(), "new CVEs in the last 24 h", false],
-  [k.top5_today.toLocaleString(), "of them in the top 5% today", true],
-  [k.watch.toLocaleString(), "CVEs on the 90-day watchlist", false],
-  [k.model_top5 == null ? "—" : Math.round(100 * k.model_top5) + "%", `KEV listings ranked top 5% by this model at disclosure (n=${k.n_eval})`, true],
-  [k.cvss_top5 == null ? "—" : Math.round(100 * k.cvss_top5) + "%", "…ranked top 5% by CVSS", false],
-  [k.epss_top5 == null ? "—" : Math.round(100 * k.epss_top5) + "%", `…by EPSS's first score (n=${k.n_epss})`, false],
+document.getElementById("kpis").innerHTML = [
+  [fmt(k.new24h), "new vulnerabilities published in the last 24 hours", false],
+  [fmt(k.top5_today), "of them ranked <b>High</b> or <b>Very high</b> risk (riskiest 5%)", true],
+  [fmt(k.watch), "vulnerabilities on the 90-day watchlist", false],
+  [k.model_top5 == null ? "—" : pctTxt(k.model_top5), `of confirmed-attacked vulnerabilities were flagged <b>High</b> on day one (${k.n_eval} so far)`, true],
+].map(([v, l, a]) => `<div class="kpi"><div class="v ${a ? "acc" : ""}">${v}</div><div class="l">${l}</div></div>`).join("");
+
+// ---- Does it work?
+const A = D.compare;
+if (A.n) {
+  document.getElementById("answer").innerHTML =
+    `So far, CISA has confirmed <b>${A.n}</b> of the vulnerabilities ranked here as attacked. On the day they were published, this page had already placed ` +
+    `<b>${pctTxt(A.model)}</b> of them in its riskiest 5%` + (A.cvss != null ? `, compared with ${pctTxt(A.cvss)} if you had sorted by the usual severity score (CVSS).` : ".") +
+    ` In other words, fixing just the top 5% would have covered about ${Math.round(A.model * 10)} in 10 of the flaws attackers went on to use.`;
+  document.getElementById("barsTitle").textContent = `Share of the ${A.n} attacked vulnerabilities placed in the top 5% on day one`;
+  const rows = [["This page's ranking", "uses the description, product and severity", A.model, true, A.n],
+                ["Severity score (CVSS)", "the usual way to prioritise", A.cvss, false, A.n],
+                ["EPSS on its first day", "attack-signal score", A.epss, false, A.n_epss]].filter(r => r[2] != null);
+  document.getElementById("bars").innerHTML = rows.map(([n, sub, v, main, cnt]) =>
+    `<div class="brow" title="${esc(n)}: ${pctTxt(v)} of ${cnt} attacked vulnerabilities were in its top 5% on day one">
+       <div class="name">${esc(n)}<small>${esc(sub)}</small></div>
+       <div class="track"><div class="fill ${main ? "main" : ""}" style="width:${Math.max(1, 100 * v)}%"></div></div>
+       <div class="val">${pctTxt(v)}</div></div>`).join("");
+  document.getElementById("caveat").textContent =
+    `Based on ${A.n} vulnerabilities: ${A.n_live} live forecasts and ${A.n - A.n_live} checked afterwards with the same model, which had never seen them. ` +
+    (A.epss == null ? "The EPSS comparison appears once enough newly attacked vulnerabilities have an EPSS score recorded before CISA listed them. " : "") +
+    `Small numbers move a lot; this figure will firm up as more months of live forecasts accumulate.`;
+} else {
+  document.getElementById("answer").textContent = "No vulnerability ranked here has been confirmed as attacked yet. Results will appear as CISA adds them.";
+}
+
+// ---- Watchlist
+const STAGES = [
+  ["1 disclosure", "Brand new (0–6 days)", "Ranked by this page's model alone: real-world attack signals don't exist yet for vulnerabilities this new."],
+  ["2 hand-off", "1–4 weeks old", "Ranked by whichever is higher: this page's model or the real-world attack signal (EPSS). This combination worked best in testing."],
+  ["3 EPSS", "1–3 months old", "Ranked mainly by EPSS: after a few weeks, real-world attack activity is the better guide."],
 ];
-document.getElementById("kpis").innerHTML = kp.map(([v, l, a]) => `<div class="kpi"><div class="v ${a ? "acc" : ""}">${v}</div><div class="l">${l}</div></div>`).join("");
-const stages = [
-  ["1 disclosure", "New (0–6 days)", "Ranked by the disclosure-time model only: EPSS has almost no signal yet at this age."],
-  ["2 hand-off", "Hand-off (7–30 days)", "Ranked by the higher of the model rank and the EPSS rank (the combination performed best at days 7–30)."],
-  ["3 EPSS", "EPSS stage (31–90 days)", "Ranked by EPSS, which overtakes the disclosure-time model after about two weeks."],
-];
-let cur = stages[0][0];
+const BASIS = {"model": "Model", "EPSS": "EPSS", "model (no EPSS yet)": "Model (no EPSS yet)"};
+const PAGE_N = 50;
+let cur = STAGES[0][0], shownW = PAGE_N, shownC = PAGE_N;
 const tabs = document.getElementById("tabs");
-tabs.innerHTML = stages.map(([s, label]) => `<button data-s="${s}">${label} · ${(D.watch[s] || []).length}</button>`).join("");
-tabs.onclick = e => { if (e.target.dataset.s) { cur = e.target.dataset.s; render(); } };
-const q = document.getElementById("q"); q.oninput = render;
+tabs.innerHTML = STAGES.map(([s, label]) => `<button data-s="${s}">${label}</button>`).join("");
+tabs.onclick = e => { if (e.target.dataset.s) { cur = e.target.dataset.s; shownW = PAGE_N; render(); } };
+const q = document.getElementById("q"); q.oninput = () => { shownW = shownC = PAGE_N; render(); };
 const match = r => { const t = q.value.trim().toLowerCase(); return !t || [r.cve_id, r.vendor, r.product].some(x => x && String(x).toLowerCase().includes(t)); };
+const moreBtn = (id, shown, total, fn) => { document.getElementById(id).innerHTML = total > shown ?
+  `<button onclick="${fn}">Show more (${shown} of ${total})</button>` : (total ? `<span class="muted">Showing all ${total}</span>` : ""); };
+
 function render() {
   [...tabs.children].forEach(b => b.classList.toggle("on", b.dataset.s === cur));
-  document.getElementById("stage-explain").textContent = stages.find(s => s[0] === cur)[2];
-  const rows = (D.watch[cur] || []).filter(match);
+  document.getElementById("stageExplain").textContent = STAGES.find(s => s[0] === cur)[2];
+  const all = (D.watch[cur] || []).filter(match), rows = all.slice(0, shownW);
   document.getElementById("watch").innerHTML =
-    `<thead><tr><th>CVE</th><th>Vendor / product</th><th>Published</th><th class="num">Priority</th><th>Based on</th>
-     <th>Model tier</th><th class="num">EPSS</th><th class="num">CVSS</th><th>Why (description words)</th></tr></thead><tbody>` +
-    rows.map(r => `<tr><td>${cveLink(r.cve_id)}${icsBadge(r)}</td>
-      <td>${esc(r.vendor)}<div class="why">${esc(r.product)}</div></td><td>${esc(r.date_published)} <span class="why">(${r.age_days} d)</span></td>
-      <td class="num">${bar(r.priority)}</td><td>${esc(r.priority_basis)}</td><td>${tierBadge(r.tier)}</td>
-      <td class="num">${r.epss_latest == null ? "" : r.epss_latest.toFixed(3)}</td><td class="num">${r.cvss_score == null ? "" : r.cvss_score}</td>
-      <td class="why">${esc(r.why)}</td></tr>`).join("") + "</tbody>";
-  document.getElementById("hits").innerHTML = `<thead><tr><th>Predictions</th><th>Ranking</th><th class="num">KEV listings</th>
-    <th class="num">in top 1%</th><th class="num">in top 5%</th><th class="num">in top 10%</th></tr></thead><tbody>` +
-    D.hitrates.map(h => `<tr><td>${esc(h.src)}</td><td>${esc(h.rank)}</td><td class="num">${h.n}</td><td class="num">${pct(h.t1)}%</td>
-      <td class="num">${pct(h.t5)}%</td><td class="num">${pct(h.t10)}%</td></tr>`).join("") + "</tbody>";
-  const cr = D.card.filter(match);
-  document.getElementById("card").innerHTML = `<thead><tr><th>CVE</th><th>Vendor</th><th>Added to KEV</th><th class="num">Days after publication</th>
-    <th class="num">Model rank at disclosure</th><th>Tier</th><th>Source</th><th>Why</th></tr></thead><tbody>` +
-    cr.map(r => `<tr><td>${cveLink(r.cve_id)}${icsBadge(r)}</td><td>${esc(r.vendor)}</td>
-      <td>${esc(r.kev_date_added)}</td><td class="num">${r.days_to_kev}</td><td class="num">${bar(r.risk_pct)}</td>
-      <td>${tierBadge(r.tier)}</td><td>${esc(r.source)}</td><td class="why">${esc(r.why)}</td></tr>`).join("") + "</tbody>";
+    `<thead><tr><th>Vulnerability</th><th>Company / product</th><th>Published</th>
+      <th>Risk rank<small>vs CVEs of the same age</small></th><th>Ranked by</th><th>Risk level<small>on day one</small></th>
+      <th class="num">EPSS<small>chance of attacks, next 30 days</small></th><th class="num">Severity<small>CVSS, 0–10</small></th>
+      <th>Why flagged<small>key words in the description</small></th></tr></thead><tbody>` +
+    (rows.length ? rows.map(r => `<tr><td class="nw">${cveLink(r.cve_id)}${icsBadge(r)}</td>
+      <td>${esc(r.vendor)}<div class="muted">${esc(r.product)}</div></td>
+      <td class="nw">${dateTxt(r.date_published)}<div class="muted">${r.age_days === 0 ? "today" : r.age_days + " days ago"}</div></td>
+      <td class="num" style="text-align:left">${rankCell(r.priority)}</td><td class="muted">${esc(BASIS[r.priority_basis] || r.priority_basis)}</td>
+      <td>${level(r.tier)}</td>
+      <td class="num">${r.epss_latest == null ? "—" : (100 * r.epss_latest).toFixed(1) + "%"}</td>
+      <td class="num">${r.cvss_score == null ? "—" : r.cvss_score}</td>
+      <td class="muted">${esc(r.why)}</td></tr>`).join("") : `<tr><td colspan="9" class="muted">No matches.</td></tr>`) + "</tbody>";
+  moreBtn("watchMore", rows.length, all.length, "shownW+=50;render()");
+
+  const call = D.card.filter(match), crows = call.slice(0, shownC);
+  const outcome = p => p >= 0.95 ? `<span class="badge out-good">Flagged high</span>` : p >= 0.80 ? `<span class="badge out-mid">Flagged elevated</span>` : `<span class="badge out-miss">Missed</span>`;
+  document.getElementById("card").innerHTML =
+    `<thead><tr><th>Vulnerability</th><th>Company</th><th>Added to CISA's list</th><th class="num">Days after publication</th>
+      <th>Our rank on day one</th><th>Result</th><th>Forecast</th><th>Why flagged</th></tr></thead><tbody>` +
+    (crows.length ? crows.map(r => `<tr><td class="nw">${cveLink(r.cve_id)}${icsBadge(r)}</td><td>${esc(r.vendor)}</td>
+      <td class="nw">${dateTxt(r.kev_date_added)}</td><td class="num">${r.days_to_kev}</td><td>${rankCell(r.risk_pct)}</td>
+      <td>${outcome(r.risk_pct)}</td><td class="muted">${r.source === "live" ? "Live forecast" : "Checked afterwards"}</td>
+      <td class="muted">${esc(r.why)}</td></tr>`).join("") : `<tr><td colspan="8" class="muted">No matches.</td></tr>`) + "</tbody>";
+  moreBtn("cardMore", crows.length, call.length, "shownC+=50;render()");
 }
 render();
-document.getElementById("foot").innerHTML = `${esc(D.meta.scripts)} · Data: <a href="https://github.com/CVEProject/cvelistV5">CVE List V5</a>,
-  <a href="https://github.com/cisagov/kev-data">CISA KEV</a>, <a href="https://www.first.org/epss/">FIRST EPSS</a>.
-  Method: Dahal (2026), “Predicting Known Exploitation at Disclosure” (in preparation).`;
+
+document.getElementById("foot").innerHTML =
+  `Rankings help decide what to fix first; they are not a guarantee. Always check the official
+   <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV catalog</a> and your vendors' advisories.<br>
+   Data: <a href="https://github.com/CVEProject/cvelistV5">CVE List V5</a> (CVE Program), <a href="https://github.com/cisagov/kev-data">CISA KEV</a>,
+   <a href="https://www.first.org/epss/">FIRST EPSS</a>. Method: Dahal (2026), “Predicting Known Exploitation at Disclosure”.`;
 </script>
 </body>
 </html>
@@ -890,31 +1021,27 @@ def step6_dashboard(cfg, mdir, ddir, sdir):
         else {}
     pub = pd.to_datetime(scores.date_published, utc=True)
     new24 = scores[pub >= pd.Timestamp(now) - pd.Timedelta(hours=24)]
-    allr = summ.get("by_source", {}).get("all", {})
+    by = summ.get("by_source", {})
+    allr = by.get("all", {})
     kpis = {"new24h": int(len(new24)), "top5_today": int((new24.risk_pct >= 0.95).sum()), "watch": int(len(w)),
-            "model_top5": allr.get("model", {}).get("top5%"), "cvss_top5": allr.get("cvss", {}).get("top5%"),
-            "epss_top5": allr.get("epss_first", {}).get("top5%"),
-            "n_eval": allr.get("model", {}).get("n", 0), "n_epss": allr.get("epss_first", {}).get("n", 0)}
-    hit = []
-    for src, d in summ.get("by_source", {}).items():
-        for name, label in (("model", "this model"), ("epss_first", "EPSS (first score)"), ("cvss", "CVSS")):
-            r = d.get(name, {})
-            if r.get("n"):
-                hit.append({"src": src, "rank": label, "n": r["n"], "t1": r["top1%"], "t5": r["top5%"],
-                            "t10": r["top10%"]})
+            "model_top5": allr.get("model", {}).get("top5%"), "n_eval": allr.get("model", {}).get("n", 0)}
+    compare = {"n": allr.get("model", {}).get("n", 0), "model": allr.get("model", {}).get("top5%"),
+               "cvss": allr.get("cvss", {}).get("top5%"), "epss": allr.get("epss_first", {}).get("top5%"),
+               "n_epss": allr.get("epss_first", {}).get("n", 0),
+               "n_live": by.get("live", {}).get("model", {}).get("n", 0)}
+    if compare["n_epss"] < 10:                       # too few to show a fair EPSS comparison yet
+        compare["epss"] = None
     wcols = ["cve_id", "vendor", "product", "date_published", "age_days", "priority", "priority_basis", "tier",
-             "epss_latest", "cvss_score", "why", "ics_ot", "ics_advisory"]
+             "epss_latest", "cvss_score", "why", "ics_ot"]
     watch = {s: records(g.sort_values("priority", ascending=False).head(TOP_PER_STAGE), wcols)
              for s, g in w.groupby("stage")}
-    ccols = ["cve_id", "vendor", "kev_date_added", "days_to_kev", "risk_pct", "tier", "source", "why", "ics_ot",
-             "ics_advisory"]
+    ccols = ["cve_id", "vendor", "kev_date_added", "days_to_kev", "risk_pct", "tier", "source", "why", "ics_ot"]
     cardrows = records(sc[sc.group == "listed after publication"], ccols) if len(sc) else []
-    epss_date = str(pd.to_datetime(w.epss_latest_date).max())[:10] if w.epss_latest_date.notna().any() else None
-    data = {"meta": {"updated": now.strftime("%Y-%m-%d %H:%M"), "scored": int(len(scores)),
-                     "model_trained": card["trained_at_utc"][:10],
-                     "train_window": f"{card['train_window'][0]} to {card['train_window'][1]}",
-                     "epss_date": epss_date, "scripts": VERSION},
-            "kpis": kpis, "watch": watch, "hitrates": hit, "card": cardrows}
+    base = card["train_positives"] / max(card["train_cves"], 1)
+    data = {"meta": {"updated_iso": now.isoformat(timespec="seconds"), "scored": int(len(scores)),
+                     "model_trained": card["trained_at_utc"][:10], "train_cves": int(card["train_cves"]),
+                     "base_rate_1_in": int(round(1 / base, -1)) if base else None},
+            "kpis": kpis, "compare": compare, "watch": watch, "card": cardrows}
     page = PAGE.replace("__DATA__", json.dumps(data, default=str).replace("</", "<\\/"))
     (sdir / "index.html").write_text(page, encoding="utf-8")
     log(f"wrote {sdir / 'index.html'} ({len(page) / 1e3:.0f} KB): {len(new24)} new in 24 h, "
