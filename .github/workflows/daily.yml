@@ -1,11 +1,14 @@
 # =====================================================================================================
-# KEV APP: DAILY GITHUB ACTIONS WORKFLOW — .github/workflows/daily.yml — v1
+# KEV APP: DAILY GITHUB ACTIONS WORKFLOW — .github/workflows/daily.yml — v2
 # -----------------------------------------------------------------------------------------------------
 # Runs every day at 13:17 UTC (7:17 am Central): fetch new CVEs -> score -> EPSS -> KEV scorecard -> dashboard.
 # Also runs on demand: Actions tab -> "KEV daily update" -> Run workflow.
 # Installs the SAME Python and package versions the model was trained with (read from model_card.json),
 # so the saved model always loads correctly.
 # The dashboard is attached to every run as a download ("dashboard" under Artifacts).
+# v2: also publishes the dashboard to GitHub Pages: https://<username>.github.io/<repository>/
+#     (needs a public repository, or GitHub Pro, and Settings -> Pages -> Source = GitHub Actions).
+#     If the run fails, nothing is published and yesterday's page stays online.
 # =====================================================================================================
 name: KEV daily update
 
@@ -16,6 +19,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: kev-daily
@@ -24,6 +29,9 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -61,3 +69,15 @@ jobs:
           path: kev_app/site/index.html
           retention-days: 30
           if-no-files-found: warn
+
+      - name: Prepare the website
+        uses: actions/configure-pages@v5
+
+      - name: Upload the website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: kev_app/site
+
+      - name: Publish the website
+        id: deployment
+        uses: actions/deploy-pages@v4
