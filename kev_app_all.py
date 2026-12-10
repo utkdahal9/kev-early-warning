@@ -1,5 +1,5 @@
 # =====================================================================================================
-# KEV APP: ALL STEPS IN ONE — kev_app_all.py — v3
+# KEV APP: ALL STEPS IN ONE — kev_app_all.py — v4
 # -----------------------------------------------------------------------------------------------------
 # KEV Early Warning app, Steps 1-6 in one script. Replaces train_model.py, backfill_store.py,
 # fetch_new_cves.py, score_daily.py (now v2 fixes included), update_epss.py, kev_scorecard.py and
@@ -11,6 +11,7 @@
 # v3: dashboard rewritten for general readers: plain-language intro, "Does it work?" chart (this model vs
 #     CVSS vs EPSS), risk levels in words, age-group tabs, outcome badges, glossary, show-more paging;
 #     removed the "Research prototype" label, the script version and "(in preparation)" from the page.
+# v4: "Last updated" shows the time-zone abbreviation (e.g. 7:20 AM CST) instead of "(your time)".
 #
 #   STEP 1  train      production model (paper's M3-reg, 5-seed ensemble) on CVEs published
 #                      2010-01-01 .. snapshot - 90 days (Option B); reference set = the last 90 days
@@ -63,7 +64,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 warnings.filterwarnings("ignore")
-VERSION = "kev_app_all.py v3"
+VERSION = "kev_app_all.py v4"
 
 # ================================================================== paths and sources
 KAGGLE_IN = "/kaggle/input/datasets/utkarshadahal/cve-kev-epss"
@@ -900,7 +901,7 @@ const dateTxt = s => s ? new Date(s + "T00:00:00Z").toLocaleDateString(undefined
 // ---- header + intro
 const upd = new Date(D.meta.updated_iso);
 document.getElementById("updated").textContent =
-  `Last updated ${upd.toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"})} (your time) · refreshed automatically every morning · ${fmt(D.meta.scored)} vulnerabilities tracked`;
+  `Last updated ${upd.toLocaleString(undefined, {year:"numeric", month:"short", day:"numeric", hour:"numeric", minute:"2-digit", timeZoneName:"short"})} · refreshed automatically every morning · ${fmt(D.meta.scored)} vulnerabilities tracked`;
 document.getElementById("baseRate").textContent = `historically only about 1 in ${D.meta.base_rate_1_in} ends up confirmed as attacked`;
 document.getElementById("trainN").textContent = fmt(D.meta.train_cves);
 document.getElementById("trainDate").textContent = dateTxt(D.meta.model_trained);
