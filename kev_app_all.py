@@ -1,5 +1,5 @@
 # =====================================================================================================
-# KEV APP: ALL STEPS IN ONE — kev_app_all.py — v4
+# KEV APP: ALL STEPS IN ONE — kev_app_all.py — v6
 # -----------------------------------------------------------------------------------------------------
 # KEV Early Warning app, Steps 1-6 in one script. Replaces train_model.py, backfill_store.py,
 # fetch_new_cves.py, score_daily.py (now v2 fixes included), update_epss.py, kev_scorecard.py and
@@ -12,6 +12,16 @@
 #     CVSS vs EPSS), risk levels in words, age-group tabs, outcome badges, glossary, show-more paging;
 #     removed the "Research prototype" label, the script version and "(in preparation)" from the page.
 # v4: "Last updated" shows the time-zone abbreviation (e.g. 7:20 AM CST) instead of "(your time)".
+# v5: Step 6 also publishes an RSS feed (site/feed.xml) and a simple JSON API (site/api/top.json, new.json,
+#     track_record.json, index.json), adds a "Get these rankings automatically" section to the page, and sends
+#     a Slack and/or Microsoft Teams alert for new Very high risk CVEs when a webhook is set
+#     (environment variables SLACK_WEBHOOK_URL / TEAMS_WEBHOOK_URL; each CVE is alerted once).
+#     New options: --alert-level very-high|high, --site-url.
+# v6: alerts default to a FIXED NUMBER per day: the 10 riskiest new CVEs (--alert-top-k 10), chosen by the alert
+#     analysis (kev_alert_analysis.py): daily CVE volume swings from under 100 to over 2,000, so a percentage
+#     threshold floods some days; top-10/day caught 55% of later-exploited CVEs in the test set (CVSS: 41%).
+#     --alert-top-k 0 switches back to the --alert-level threshold. The daily limit covers the last 20 hours, so
+#     extra manual runs never send more than K alerts in a day.
 #
 #   STEP 1  train      production model (paper's M3-reg, 5-seed ensemble) on CVEs published
 #                      2010-01-01 .. snapshot - 90 days (Option B); reference set = the last 90 days
@@ -46,6 +56,7 @@ import glob
 import gzip
 import io
 import json
+import os
 import platform
 import time
 import urllib.error
@@ -64,7 +75,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 warnings.filterwarnings("ignore")
-VERSION = "kev_app_all.py v4"
+VERSION = "kev_app_all.py v6"
 
 # ================================================================== paths and sources
 KAGGLE_IN = "/kaggle/input/datasets/utkarshadahal/cve-kev-epss"
@@ -738,6 +749,7 @@ PAGE = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KEV Early Warning — which new vulnerabilities are likely to be attacked?</title>
+<link rel="alternate" type="application/rss+xml" title="KEV Early Warning: new high-risk vulnerabilities" href="feed.xml">
 <meta name="description" content="A daily ranking of newly published software vulnerabilities by how likely they are to be exploited by attackers and added to CISA's Known Exploited Vulnerabilities catalog.">
 <style>
   :root { --ink:#1d2330; --muted:#5d6675; --line:#e3e6eb; --bg:#f7f8fa; --card:#fff; --accent:#1f6feb;
@@ -808,6 +820,8 @@ PAGE = r"""<!DOCTYPE html>
   summary { cursor:pointer; font-weight:600; }
   details p { margin:6px 0 0; color:var(--muted); max-width:900px; }
   footer { color:var(--muted); font-size:13px; padding:0 28px 30px; }
+  .getlist { margin:0; padding-left:20px; } .getlist li { margin:5px 0; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; background:var(--bg); padding:1px 5px; border-radius:4px; }
   @media (max-width:640px) { header, main, footer { padding-left:14px; padding-right:14px; }
     .brow { grid-template-columns:120px 1fr 48px; } h1 { font-size:22px; } }
 </style>
@@ -871,6 +885,22 @@ PAGE = r"""<!DOCTYPE html>
 </section>
 
 <section>
+  <h2>Get these rankings automatically</h2>
+  <p class="lead">The same rankings, refreshed every day, in formats that feed readers and other software can use.
+  Free, with no sign-up or key.</p>
+  <ul class="getlist">
+    <li><a href="feed.xml"><b>RSS feed</b></a>: new <b>High</b> and <b>Very high</b> risk vulnerabilities as they are
+      published. Add the link to Outlook, Feedly or any feed reader.</li>
+    <li><a href="api/top.json"><b>api/top.json</b></a>: the 50 riskiest vulnerabilities published in the last 7 days.</li>
+    <li><a href="api/new.json"><b>api/new.json</b></a>: every vulnerability published in the last 7 days, riskiest first.</li>
+    <li><a href="api/track_record.json"><b>api/track_record.json</b></a>: how well the rankings have matched CISA's list,
+      overall and over the last 90 days.</li>
+    <li><a href="api/index.json"><b>api/index.json</b></a>: a description of every file and field.</li>
+  </ul>
+  <p class="muted" id="apiExample"></p>
+</section>
+
+<section>
   <h2>Terms explained</h2>
   <details><summary>CVE</summary><p>Common Vulnerabilities and Exposures: the public ID given to each software security flaw, e.g. CVE-2026-12345. Click any CVE number on this page for its official record.</p></details>
   <details><summary>KEV catalog (CISA)</summary><p>The Known Exploited Vulnerabilities catalog, maintained by the U.S. Cybersecurity and Infrastructure Security Agency. A flaw is added only when there is reliable evidence that attackers have used it. U.S. federal agencies must fix listed flaws by a deadline, and many organisations follow it.</p></details>
@@ -905,6 +935,8 @@ document.getElementById("updated").textContent =
 document.getElementById("baseRate").textContent = `historically only about 1 in ${D.meta.base_rate_1_in} ends up confirmed as attacked`;
 document.getElementById("trainN").textContent = fmt(D.meta.train_cves);
 document.getElementById("trainDate").textContent = dateTxt(D.meta.model_trained);
+const base = D.meta.site_url || (location.protocol.startsWith("http") ? location.href.replace(/[^/]*$/, "") : "");
+document.getElementById("apiExample").innerHTML = base ? `For programmers: <code>curl ${esc(base)}api/top.json</code>` : "";
 
 // ---- KPIs
 const k = D.kpis;
@@ -1011,8 +1043,9 @@ def records(df, cols):
 
 
 def step6_dashboard(cfg, mdir, ddir, sdir):
-    banner("STEP 6: BUILD THE DASHBOARD")
+    banner("STEP 6: BUILD THE DASHBOARD, RSS FEED AND API; SEND ALERTS")
     sdir.mkdir(parents=True, exist_ok=True)
+    site_url = site_url_of(cfg)
     now = datetime.now(timezone.utc)
     card = json.loads((mdir / "model_card.json").read_text())
     scores = pd.read_parquet(ddir / "scores.parquet")
@@ -1043,10 +1076,205 @@ def step6_dashboard(cfg, mdir, ddir, sdir):
                      "model_trained": card["trained_at_utc"][:10], "train_cves": int(card["train_cves"]),
                      "base_rate_1_in": int(round(1 / base, -1)) if base else None},
             "kpis": kpis, "compare": compare, "watch": watch, "card": cardrows}
+    data["meta"]["site_url"] = site_url
     page = PAGE.replace("__DATA__", json.dumps(data, default=str).replace("</", "<\\/"))
     (sdir / "index.html").write_text(page, encoding="utf-8")
     log(f"wrote {sdir / 'index.html'} ({len(page) / 1e3:.0f} KB): {len(new24)} new in 24 h, "
         f"{sum(len(v) for v in watch.values())} watchlist rows, {len(cardrows)} scorecard rows")
+    write_feeds(sdir, w, sc, summ, card, site_url, now)
+    send_alerts(cfg, ddir, site_url, now)
+
+
+# ================================================================== STEP 6b: RSS feed + JSON API + alerts
+LEVEL_NAME = {"Top 1%": "Very high", "Top 5%": "High", "Top 20%": "Elevated", "Other": "Lower"}
+ALERT_TIERS = {"very-high": ["Top 1%"], "high": ["Top 1%", "Top 5%"]}
+API_FIELDS_DOC = {
+    "cve_id": "CVE identifier", "url": "official CVE record",
+    "published": "date the CVE was published (UTC)", "age_days": "days since publication",
+    "vendor": "vendor named in the CVE record", "product": "product(s) named in the CVE record",
+    "risk_level": "Very high (riskiest 1% of new CVEs), High (5%), Elevated (20%) or Lower -- fixed on day one",
+    "day_one_percentile": "0-1; share of recently published CVEs ranked below this one on its publication day",
+    "cvss": "CVSS base score from the CVE's assigner (0-10), if given",
+    "epss": "latest FIRST EPSS score (0-1): estimated chance of exploitation activity in the next 30 days",
+    "why": "description words that raised the score the most",
+    "industrial": "true for industrial-control (ICS/OT) vendors, which the model tends to under-rate"}
+
+
+def site_url_of(cfg):
+    url = cfg.site_url or os.environ.get("KEV_SITE_URL", "")
+    if not url and os.environ.get("GITHUB_REPOSITORY"):
+        owner, repo = os.environ["GITHUB_REPOSITORY"].split("/", 1)
+        url = f"https://{owner}.github.io/{repo}/"
+    return url if not url or url.endswith("/") else url + "/"
+
+
+def api_items(df):
+    out = []
+    for r in df.itertuples(index=False):
+        num = lambda v, d: None if v is None or pd.isna(v) else round(float(v), d)
+        out.append({"cve_id": r.cve_id, "url": f"https://www.cve.org/CVERecord?id={r.cve_id}",
+                    "published": pd.Timestamp(r.date_published).strftime("%Y-%m-%d"), "age_days": int(r.age_days),
+                    "vendor": r.vendor if isinstance(r.vendor, str) else None,
+                    "product": r.product if isinstance(r.product, str) else None,
+                    "risk_level": LEVEL_NAME.get(r.tier, r.tier), "day_one_percentile": num(r.risk_pct, 5),
+                    "cvss": num(r.cvss_score, 1), "epss": num(r.epss_latest, 5),
+                    "why": r.why or "", "industrial": bool(r.ics_ot)})
+    return out
+
+
+def track_record(sc, summ, now):
+    ev = sc[sc.group == "listed after publication"] if len(sc) else sc
+    rec = {"definition": "Of the CVEs ranked here that CISA later added to its Known Exploited Vulnerabilities "
+                         "catalog (zero-days excluded), the share each ranking placed in its top 1/5/10/20% on the "
+                         "day the CVE was published.",
+           "all_time": summ.get("by_source", {}).get("all", {}),
+           "live_forecasts_only": summ.get("by_source", {}).get("live", {})}
+    if len(ev):
+        recent = ev[pd.to_datetime(ev.kev_date_added, utc=True) >= pd.Timestamp(now) - pd.Timedelta(days=90)]
+        rec["last_90_days"] = {"model": hit_rates(recent.risk_pct), "cvss": hit_rates(recent.cvss_pct),
+                               "epss_first": hit_rates(recent.epss_first_pct)}
+    return rec
+
+
+def write_feeds(sdir, w, sc, summ, card, site_url, now):
+    """RSS feed of new High / Very high CVEs + static JSON API under site/api/."""
+    from email.utils import format_datetime
+    from xml.sax.saxutils import escape as xesc
+    api = sdir / "api"
+    api.mkdir(parents=True, exist_ok=True)
+    new = w[w.stage == "1 disclosure"].sort_values("risk_pct", ascending=False)
+    items = api_items(new)
+    meta = {"generated_at": now.isoformat(timespec="seconds"), "model_trained": card["trained_at_utc"][:10],
+            "source": site_url or "KEV Early Warning",
+            "method": "Dahal (2026), Predicting Known Exploitation at Disclosure",
+            "note": "Rankings help decide what to fix first; they are not a guarantee. Confirm with the CISA KEV "
+                    "catalog and vendor advisories."}
+    files = {
+        "top.json": {**meta, "description": "The 50 riskiest CVEs published in the last 7 days.",
+                     "count": min(50, len(items)), "items": items[:50]},
+        "new.json": {**meta, "description": "Every CVE published in the last 7 days, riskiest first.",
+                     "count": len(items), "items": items},
+        "track_record.json": {**meta, **track_record(sc, summ, now)},
+        "index.json": {**meta, "description": "KEV Early Warning API: static JSON files, refreshed daily. "
+                                              "No key or sign-up needed.",
+                       "endpoints": {"api/top.json": "50 riskiest CVEs published in the last 7 days",
+                                     "api/new.json": "all CVEs published in the last 7 days",
+                                     "api/track_record.json": "how well the rankings matched CISA's list",
+                                     "feed.xml": "RSS feed of new High and Very high risk CVEs"},
+                       "item_fields": API_FIELDS_DOC}}
+    for name, obj in files.items():                     # new.json is large: written compact
+        (api / name).write_text(json.dumps(obj, indent=None if name == "new.json" else 1, default=str,
+                                           separators=(",", ":") if name == "new.json" else None), encoding="utf-8")
+
+    feed_items = new[new.tier.isin(["Top 1%", "Top 5%"])].head(100)
+    parts = []
+    for r, it in zip(feed_items.itertuples(index=False), api_items(feed_items)):
+        who = " ".join(x for x in [it["vendor"], it["product"]] if x)[:120]
+        top = max((1 - r.risk_pct) * 100, 0.1)
+        desc = (f"Risk level: {it['risk_level']} (riskiest {top:.1f}% of newly published CVEs). "
+                f"CVSS: {it['cvss'] if it['cvss'] is not None else 'not given'}. "
+                f"Key words: {it['why'] or 'n/a'}." + (" Industrial-control vendor." if it["industrial"] else ""))
+        pub = pd.Timestamp(r.date_published)
+        pub = pub.tz_localize("UTC") if pub.tzinfo is None else pub
+        parts.append(f"<item><title>{xesc(it['risk_level'] + ': ' + it['cve_id'] + (' — ' + who if who else ''))}"
+                     f"</title><link>{xesc(it['url'])}</link><guid isPermaLink=\"false\">{it['cve_id']}</guid>"
+                     f"<pubDate>{format_datetime(pub.to_pydatetime())}</pubDate>"
+                     f"<description>{xesc(desc)}</description></item>")
+    self_link = f'<atom:link href="{xesc(site_url)}feed.xml" rel="self" type="application/rss+xml"/>' if site_url else ""
+    rss = ('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">'
+           f"<channel><title>KEV Early Warning: new high-risk vulnerabilities</title>"
+           f"<link>{xesc(site_url or 'https://www.cve.org/')}</link>{self_link}"
+           "<description>Newly published CVEs ranked High or Very high risk of being exploited and added to "
+           "CISA's Known Exploited Vulnerabilities catalog. Refreshed daily.</description>"
+           f"<language>en</language><lastBuildDate>{format_datetime(now)}</lastBuildDate>"
+           + "".join(parts) + "</channel></rss>\n")
+    (sdir / "feed.xml").write_text(rss, encoding="utf-8")
+    log(f"wrote feed.xml ({len(parts)} items) and api/: top.json ({min(50, len(items))}), new.json ({len(items)}), "
+        f"track_record.json, index.json")
+
+
+def post_json(url, payload):
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.status
+
+
+def send_alerts(cfg, ddir, site_url, now):
+    """Slack / Microsoft Teams message for NEW CVEs at the alert level, each CVE alerted once."""
+    hooks = {k: os.environ.get(v, "").strip() for k, v in (("Slack", "SLACK_WEBHOOK_URL"),
+                                                            ("Teams", "TEAMS_WEBHOOK_URL"))}
+    hooks = {k: v for k, v in hooks.items() if v}
+    if not hooks:
+        log("alerts: no Slack/Teams webhook configured -- skipped")
+        return
+    state_path = ddir / "alerts_state.json"
+    first_time = not state_path.exists()
+    state = json.loads(state_path.read_text()) if state_path.exists() else {"alerted": {}}
+    s = pd.read_parquet(ddir / "scores.parquet")
+    pub = pd.to_datetime(s.date_published, utc=True)
+    scored = pd.to_datetime(s.scored_at, utc=True)
+    new = s[(pub >= pd.Timestamp(now) - pd.Timedelta(days=LIVE_MAX_DAYS))
+            & ((scored - pub).dt.total_seconds() <= LIVE_MAX_DAYS * 86400) & ~s.cve_id.isin(state["alerted"])]
+    new = new.sort_values("risk", ascending=False)
+    if cfg.alert_top_k > 0:                          # fixed number per day: the K riskiest new CVEs
+        since = (pd.Timestamp(now) - pd.Timedelta(hours=20)).isoformat()   # extra/manual runs share the day's budget
+        room = cfg.alert_top_k - sum(v >= since for v in state["alerted"].values())
+        if room <= 0:
+            log(f"alerts: today's {cfg.alert_top_k} alerts were already sent -- nothing more until tomorrow")
+            return
+        cand = new.head(room)
+        what = f"riskiest new CVE{'s' if len(cand) != 1 else ''} today"
+    else:                                            # threshold: every new CVE at the chosen risk level
+        cand = new[new.tier.isin(ALERT_TIERS[cfg.alert_level])]
+        what = ("new Very high" if cfg.alert_level == "very-high" else "new High or Very high") + \
+               f" risk CVE{'s' if len(cand) != 1 else ''}"
+    if cand.empty:
+        log("alerts: no new CVEs to alert on since the last alert -- nothing sent")
+        return
+    show = cand.head(15)
+    title = (("KEV Early Warning alerts are connected. " if first_time else "") + f"The {len(cand)} {what}"
+             if cfg.alert_top_k > 0 else
+             ("KEV Early Warning alerts are connected. " if first_time else "") + f"{len(cand)} {what}")
+    rows = []
+    for r in show.itertuples(index=False):
+        who = " ".join(x for x in [r.vendor, r.product] if isinstance(x, str))[:90] or "vendor not given"
+        cv = "n/a" if pd.isna(r.cvss_score) else f"{r.cvss_score:g}"
+        rows.append((r.cve_id, who, LEVEL_NAME.get(r.tier, r.tier), cv, r.why or "",
+                     " · industrial" if r.ics_ot else ""))
+    more = f"…and {len(cand) - len(show)} more on the dashboard." if len(cand) > len(show) else ""
+    se = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    payloads = {
+        "Slack": {"text": f"*{se(title)}*\n" + "\n".join(
+            f"• <https://www.cve.org/CVERecord?id={c}|{c}> — {se(w_)} — {lv}, CVSS {cv}{ind}\n    _{se(why)}_"
+            for c, w_, lv, cv, why, ind in rows) + (f"\n{more}" if more else "")
+            + (f"\n<{site_url}|Open the dashboard>" if site_url else "")},
+        "Teams": {"type": "message", "attachments": [{
+            "contentType": "application/vnd.microsoft.card.adaptive", "contentUrl": None,
+            "content": {"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard",
+                        "version": "1.4", "body":
+                            [{"type": "TextBlock", "size": "Medium", "weight": "Bolder", "wrap": True, "text": title}]
+                            + [{"type": "TextBlock", "wrap": True, "spacing": "Small",
+                                "text": f"[{c}](https://www.cve.org/CVERecord?id={c}) — {w_} — **{lv}**, "
+                                        f"CVSS {cv}{ind}  \n_{why}_"} for c, w_, lv, cv, why, ind in rows]
+                            + ([{"type": "TextBlock", "wrap": True, "text": more}] if more else [])
+                            + ([{"type": "TextBlock", "wrap": True, "isSubtle": True,
+                                 "text": f"[Open the dashboard]({site_url})"}] if site_url else [])}}]}}
+    sent = False
+    for name, url in hooks.items():
+        try:
+            post_json(url, payloads[name])
+            sent = True
+            log(f"alerts: sent {len(cand)} CVE(s) to {name}")
+        except Exception as e:
+            log(f"WARNING: alert to {name} failed ({type(e).__name__}: {e}) -- the daily run continues")
+    if sent:
+        keep_after = (pd.Timestamp(now) - pd.Timedelta(days=30)).isoformat()
+        alerted = {k: v for k, v in state["alerted"].items() if v >= keep_after}
+        alerted.update({c: pd.Timestamp(now).isoformat() for c in cand.cve_id})
+        state_path.write_text(json.dumps({"alerted": alerted, "last_alert_utc": pd.Timestamp(now).isoformat(),
+                                          "alert_setting": f"top {cfg.alert_top_k} per day" if cfg.alert_top_k
+                                          else cfg.alert_level}, indent=1))
 
 
 # ================================================================== FINAL CHECK
@@ -1067,6 +1295,19 @@ def final_check(mdir, ddir, sdir):
         warn_only=True)
     chk("site/index.html", (sdir / "index.html").exists(),
         f"{(sdir / 'index.html').stat().st_size / 1e3:.0f} KB" if (sdir / "index.html").exists() else "missing")
+    try:
+        import xml.etree.ElementTree as ET
+        n_items = len(ET.parse(sdir / "feed.xml").getroot().findall("./channel/item"))
+        chk("site/feed.xml (RSS)", True, f"valid XML, {n_items} items")
+    except Exception as e:
+        chk("site/feed.xml (RSS)", False, f"missing or invalid ({type(e).__name__})")
+    try:
+        top = json.loads((sdir / "api" / "top.json").read_text())
+        for f in ["new.json", "track_record.json", "index.json"]:
+            json.loads((sdir / "api" / f).read_text())
+        chk("site/api/*.json", True, f"4 files valid, top.json has {top['count']} items")
+    except Exception as e:
+        chk("site/api/*.json", False, f"missing or invalid ({type(e).__name__})")
     if (mdir / "model_card.json").exists():
         card = json.loads((mdir / "model_card.json").read_text())
         chk("full model (not --quick)", not card.get("quick_mode"),
@@ -1119,6 +1360,11 @@ def main():
     ap.add_argument("--days", type=float, default=None, help="Step 2: look back this many days (ignores state)")
     ap.add_argument("--rescore", action="store_true", help="Step 3: re-score every CVE in the store")
     ap.add_argument("--lookback", type=int, default=3, help="Step 4: EPSS file look-back in days")
+    ap.add_argument("--alert-level", default="very-high", choices=["very-high", "high"],
+                    help="Step 6: alert on Very high only (riskiest 1%% of new CVEs) or High too (riskiest 5%%)")
+    ap.add_argument("--site-url", default="", help="public dashboard URL (auto-detected on GitHub)")
+    ap.add_argument("--alert-top-k", type=int, default=10,
+                    help="Step 6: alert on the K riskiest new CVEs each day (0 = use --alert-level instead)")
     cfg, _ = ap.parse_known_args()
     app = Path(cfg.app_dir)
     mdir, ddir, sdir = app / "model", app / "data", app / "site"
