@@ -1,0 +1,35 @@
+{
+  "model": "M3-reg seed ensemble (paper headline model), production fit",
+  "script": "kev_app_all.py v1",
+  "trained_at_utc": "2026-12-06T21:38:03+00:00",
+  "data_file": "/kaggle/input/datasets/utkarshadahal/cve-kev-epss/cve_kev_dataset.parquet",
+  "data_snapshot": "2026-11-21",
+  "quick_mode": false,
+  "train_window": [
+    "2010-01-01",
+    "2026-08-23"
+  ],
+  "cutoff_days": 90,
+  "train_cves": 323812,
+  "train_positives": 1487,
+  "reference_window": [
+    "2026-08-23",
+    "2026-11-21"
+  ],
+  "reference_cves": 47315,
+  "seeds": 5,
+  "folds": 5,
+  "tfidf_features": 100000,
+  "sanity_reference_kev": 52,
+  "sanity_top5_share": 0.5384615384615384,
+  "sanity_top10_share": 0.7307692307692307,
+  "python": "3.13.18",
+  "packages": {
+    "pandas": "2.3.3",
+    "numpy": "2.1.3",
+    "scikit-learn": "1.6.1",
+    "lightgbm": "4.6.0",
+    "joblib": "1.6.0",
+    "pyarrow": "23.0.1"
+  }
+}

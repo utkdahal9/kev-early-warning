@@ -1,0 +1,81 @@
+{
+ "generated_at": "2026-12-12T06:36:02+00:00",
+ "model_trained": "2026-12-06",
+ "source": "https://utkdahal9.github.io/kev-early-warning/",
+ "method": "Dahal (2026), Predicting Known Exploitation at Disclosure",
+ "note": "Rankings help decide what to fix first; they are not a guarantee. Confirm with the CISA KEV catalog and vendor advisories.",
+ "definition": "Of the CVEs ranked here that CISA later added to its Known Exploited Vulnerabilities catalog (zero-days excluded), the share each ranking placed in its top 1/5/10/20% on the day the CVE was published.",
+ "all_time": {
+  "model": {
+   "n": 79,
+   "top1%": 0.27848101265822783,
+   "top5%": 0.5949367088607594,
+   "top10%": 0.7341772151898734,
+   "top20%": 0.7974683544303798,
+   "median_pct": 0.9614075874458416
+  },
+  "epss_first": {
+   "n": 2,
+   "top1%": 0.0,
+   "top5%": 0.5,
+   "top10%": 0.5,
+   "top20%": 0.5,
+   "median_pct": 0.8788089538720321
+  },
+  "cvss": {
+   "n": 79,
+   "top1%": 0.08860759493670886,
+   "top5%": 0.4177215189873418,
+   "top10%": 0.5316455696202531,
+   "top20%": 0.6708860759493671,
+   "median_pct": 0.9353661086183882
+  }
+ },
+ "live_forecasts_only": {
+  "model": {
+   "n": 8,
+   "top1%": 0.625,
+   "top5%": 0.875,
+   "top10%": 0.875,
+   "top20%": 0.875,
+   "median_pct": 0.9917362358660045
+  },
+  "epss_first": {
+   "n": 0
+  },
+  "cvss": {
+   "n": 8,
+   "top1%": 0.0,
+   "top5%": 0.5,
+   "top10%": 0.5,
+   "top20%": 0.75,
+   "median_pct": 0.9043276885222173
+  }
+ },
+ "last_90_days": {
+  "model": {
+   "n": 68,
+   "top1%": 0.27941176470588236,
+   "top5%": 0.5882352941176471,
+   "top10%": 0.7352941176470589,
+   "top20%": 0.7941176470588235,
+   "median_pct": 0.961270210292719
+  },
+  "cvss": {
+   "n": 68,
+   "top1%": 0.058823529411764705,
+   "top5%": 0.4117647058823529,
+   "top10%": 0.5,
+   "top20%": 0.6617647058823529,
+   "median_pct": 0.9107042344124411
+  },
+  "epss_first": {
+   "n": 2,
+   "top1%": 0.0,
+   "top5%": 0.5,
+   "top10%": 0.5,
+   "top20%": 0.5,
+   "median_pct": 0.8788089538720321
+  }
+ }
+}

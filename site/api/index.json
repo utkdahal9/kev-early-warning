@@ -1,0 +1,28 @@
+{
+ "generated_at": "2026-12-12T06:36:02+00:00",
+ "model_trained": "2026-12-06",
+ "source": "https://utkdahal9.github.io/kev-early-warning/",
+ "method": "Dahal (2026), Predicting Known Exploitation at Disclosure",
+ "note": "Rankings help decide what to fix first; they are not a guarantee. Confirm with the CISA KEV catalog and vendor advisories.",
+ "description": "KEV Early Warning API: static JSON files, refreshed daily. No key or sign-up needed.",
+ "endpoints": {
+  "api/top.json": "50 riskiest CVEs published in the last 7 days",
+  "api/new.json": "all CVEs published in the last 7 days",
+  "api/track_record.json": "how well the rankings matched CISA's list",
+  "feed.xml": "RSS feed of new High and Very high risk CVEs"
+ },
+ "item_fields": {
+  "cve_id": "CVE identifier",
+  "url": "official CVE record",
+  "published": "date the CVE was published (UTC)",
+  "age_days": "days since publication",
+  "vendor": "vendor named in the CVE record",
+  "product": "product(s) named in the CVE record",
+  "risk_level": "Very high (riskiest 1% of new CVEs), High (5%), Elevated (20%) or Lower -- fixed on day one",
+  "day_one_percentile": "0-1; share of recently published CVEs ranked below this one on its publication day",
+  "cvss": "CVSS base score from the CVE's assigner (0-10), if given",
+  "epss": "latest FIRST EPSS score (0-1): estimated chance of exploitation activity in the next 30 days",
+  "why": "description words that raised the score the most",
+  "industrial": "true for industrial-control (ICS/OT) vendors, which the model tends to under-rate"
+ }
+}
