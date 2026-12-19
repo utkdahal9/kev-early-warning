@@ -1,0 +1,86 @@
+{
+ "generated_at": "2026-12-19T17:40:07+00:00",
+ "model_trained": "2026-12-06",
+ "source": "https://utkdahal9.github.io/kev-early-warning/",
+ "method": "Dahal (2026), Predicting Known Exploitation at Disclosure",
+ "note": "Rankings help decide what to fix first; they are not a guarantee. Confirm with the CISA KEV catalog and vendor advisories.",
+ "definition": "Of the CVEs ranked here that CISA later added to its Known Exploited Vulnerabilities catalog (zero-days excluded), the share each ranking placed in its top 1/5/10/20% on the day the CVE was published.",
+ "all_time": {
+  "model": {
+   "n": 98,
+   "top1%": 0.30612244897959184,
+   "top5%": 0.6122448979591837,
+   "top10%": 0.7551020408163265,
+   "top20%": 0.8163265306122449,
+   "median_pct": 0.9701363204057909
+  },
+  "epss_first": {
+   "n": 9,
+   "top1%": 0.1111111111111111,
+   "top5%": 0.5555555555555556,
+   "top10%": 0.6666666666666666,
+   "top20%": 0.6666666666666666,
+   "median_pct": 0.978099247581512
+  },
+  "cvss": {
+   "n": 98,
+   "top1%": 0.10204081632653061,
+   "top5%": 0.3877551020408163,
+   "top10%": 0.5408163265306123,
+   "top20%": 0.673469387755102,
+   "median_pct": 0.9327324915599577
+  }
+ },
+ "live_forecasts_only": {
+  "model": {
+   "n": 25,
+   "top1%": 0.48,
+   "top5%": 0.68,
+   "top10%": 0.8,
+   "top20%": 0.8,
+   "median_pct": 0.9893479868963331
+  },
+  "epss_first": {
+   "n": 3,
+   "top1%": 0.0,
+   "top5%": 0.6666666666666666,
+   "top10%": 1.0,
+   "top20%": 1.0,
+   "median_pct": 0.978099247581512
+  },
+  "cvss": {
+   "n": 25,
+   "top1%": 0.08,
+   "top5%": 0.36,
+   "top10%": 0.56,
+   "top20%": 0.72,
+   "median_pct": 0.9327324915599577
+  }
+ },
+ "last_90_days": {
+  "model": {
+   "n": 86,
+   "top1%": 0.313953488372093,
+   "top5%": 0.6162790697674418,
+   "top10%": 0.7674418604651163,
+   "top20%": 0.8255813953488372,
+   "median_pct": 0.9686463066680757
+  },
+  "cvss": {
+   "n": 86,
+   "top1%": 0.08139534883720931,
+   "top5%": 0.38372093023255816,
+   "top10%": 0.5232558139534884,
+   "top20%": 0.6744186046511628,
+   "median_pct": 0.9327324915599577
+  },
+  "epss_first": {
+   "n": 9,
+   "top1%": 0.1111111111111111,
+   "top5%": 0.5555555555555556,
+   "top10%": 0.6666666666666666,
+   "top20%": 0.6666666666666666,
+   "median_pct": 0.978099247581512
+  }
+ }
+}

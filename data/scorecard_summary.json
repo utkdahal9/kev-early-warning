@@ -1,0 +1,181 @@
+{
+  "script": "kev_app_all.py v6",
+  "run_utc": "2026-12-19T17:40:06+00:00",
+  "scored_cves": 67239,
+  "scored_live": 11861,
+  "kev_listed_scored": 101,
+  "zero_days_excluded": 3,
+  "base_rate": 0.0014574874700694538,
+  "by_source": {
+    "live": {
+      "model": {
+        "n": 25,
+        "top1%": 0.48,
+        "top5%": 0.68,
+        "top10%": 0.8,
+        "top20%": 0.8,
+        "median_pct": 0.9893479868963331
+      },
+      "epss_first": {
+        "n": 3,
+        "top1%": 0.0,
+        "top5%": 0.6666666666666666,
+        "top10%": 1.0,
+        "top20%": 1.0,
+        "median_pct": 0.978099247581512
+      },
+      "cvss": {
+        "n": 25,
+        "top1%": 0.08,
+        "top5%": 0.36,
+        "top10%": 0.56,
+        "top20%": 0.72,
+        "median_pct": 0.9327324915599577
+      }
+    },
+    "backfill": {
+      "model": {
+        "n": 73,
+        "top1%": 0.2465753424657534,
+        "top5%": 0.589041095890411,
+        "top10%": 0.7397260273972602,
+        "top20%": 0.821917808219178,
+        "median_pct": 0.9613864524992074
+      },
+      "epss_first": {
+        "n": 6,
+        "top1%": 0.16666666666666666,
+        "top5%": 0.5,
+        "top10%": 0.5,
+        "top20%": 0.5,
+        "median_pct": 0.8735593574584976
+      },
+      "cvss": {
+        "n": 73,
+        "top1%": 0.1095890410958904,
+        "top5%": 0.3972602739726027,
+        "top10%": 0.5342465753424658,
+        "top20%": 0.6575342465753424,
+        "median_pct": 0.9358408066746977
+      }
+    },
+    "all": {
+      "model": {
+        "n": 98,
+        "top1%": 0.30612244897959184,
+        "top5%": 0.6122448979591837,
+        "top10%": 0.7551020408163265,
+        "top20%": 0.8163265306122449,
+        "median_pct": 0.9701363204057909
+      },
+      "epss_first": {
+        "n": 9,
+        "top1%": 0.1111111111111111,
+        "top5%": 0.5555555555555556,
+        "top10%": 0.6666666666666666,
+        "top20%": 0.6666666666666666,
+        "median_pct": 0.978099247581512
+      },
+      "cvss": {
+        "n": 98,
+        "top1%": 0.10204081632653061,
+        "top5%": 0.3877551020408163,
+        "top10%": 0.5408163265306123,
+        "top20%": 0.673469387755102,
+        "median_pct": 0.9327324915599577
+      }
+    }
+  },
+  "new_since_last_run": [
+    {
+      "cve_id": "CVE-2026-146888",
+      "vendor": "Mitel",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "0",
+      "risk_pct": "0.9999577301067315",
+      "tier": "Top 1%",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-146859",
+      "vendor": "Mitel",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "0",
+      "risk_pct": "0.9960477649793934",
+      "tier": "Top 1%",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-152070",
+      "vendor": "Acronis",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "1",
+      "risk_pct": "0.7605199196872028",
+      "tier": "Other",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-152079",
+      "vendor": "Acronis",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "1",
+      "risk_pct": "0.9087393004332665",
+      "tier": "Top 20%",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-146868",
+      "vendor": "Mitel",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "0",
+      "risk_pct": "0.9984994187889675",
+      "tier": "Top 1%",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-155117",
+      "vendor": "Mitel",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "0",
+      "risk_pct": "0.7332347035823734",
+      "tier": "Other",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-146857",
+      "vendor": "Mitel",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "0",
+      "risk_pct": "0.9859875303814858",
+      "tier": "Top 5%",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-146879",
+      "vendor": "Mitel",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "0",
+      "risk_pct": "0.9307407798795309",
+      "tier": "Top 20%",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-155111",
+      "vendor": "Mitel",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "0",
+      "risk_pct": "0.9994927612807778",
+      "tier": "Top 1%",
+      "source": "live"
+    },
+    {
+      "cve_id": "CVE-2026-155112",
+      "vendor": "Mitel",
+      "kev_date_added": "2026-12-18 00:00:00+00:00",
+      "days_to_kev": "0",
+      "risk_pct": "0.9980767198562823",
+      "tier": "Top 1%",
+      "source": "live"
+    }
+  ]
+}
