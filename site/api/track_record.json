@@ -1,0 +1,86 @@
+{
+ "generated_at": "2026-12-26T18:08:25+00:00",
+ "model_trained": "2026-12-06",
+ "source": "https://utkdahal9.github.io/kev-early-warning/",
+ "method": "Dahal (2026), Predicting Known Exploitation at Disclosure",
+ "note": "Rankings help decide what to fix first; they are not a guarantee. Confirm with the CISA KEV catalog and vendor advisories.",
+ "definition": "Of the CVEs ranked here that CISA later added to its Known Exploited Vulnerabilities catalog (zero-days excluded), the share each ranking placed in its top 1/5/10/20% on the day the CVE was published.",
+ "all_time": {
+  "model": {
+   "n": 104,
+   "top1%": 0.3173076923076923,
+   "top5%": 0.6153846153846154,
+   "top10%": 0.7596153846153846,
+   "top20%": 0.8269230769230769,
+   "median_pct": 0.971446687097115
+  },
+  "epss_first": {
+   "n": 13,
+   "top1%": 0.15384615384615385,
+   "top5%": 0.46153846153846156,
+   "top10%": 0.5384615384615384,
+   "top20%": 0.6923076923076923,
+   "median_pct": 0.9433954264069876
+  },
+  "cvss": {
+   "n": 104,
+   "top1%": 0.09615384615384616,
+   "top5%": 0.38461538461538464,
+   "top10%": 0.5384615384615384,
+   "top20%": 0.6634615384615384,
+   "median_pct": 0.9327499823583375
+  }
+ },
+ "live_forecasts_only": {
+  "model": {
+   "n": 30,
+   "top1%": 0.5,
+   "top5%": 0.6666666666666666,
+   "top10%": 0.8,
+   "top20%": 0.8333333333333334,
+   "median_pct": 0.9898657930888725
+  },
+  "epss_first": {
+   "n": 6,
+   "top1%": 0.0,
+   "top5%": 0.3333333333333333,
+   "top10%": 0.5,
+   "top20%": 0.8333333333333334,
+   "median_pct": 0.9006557933120389
+  },
+  "cvss": {
+   "n": 30,
+   "top1%": 0.06666666666666667,
+   "top5%": 0.3333333333333333,
+   "top10%": 0.5333333333333333,
+   "top20%": 0.6666666666666666,
+   "median_pct": 0.9327499823583375
+  }
+ },
+ "last_90_days": {
+  "model": {
+   "n": 89,
+   "top1%": 0.33707865168539325,
+   "top5%": 0.6292134831460674,
+   "top10%": 0.7752808988764045,
+   "top20%": 0.8426966292134831,
+   "median_pct": 0.9713832822572123
+  },
+  "cvss": {
+   "n": 89,
+   "top1%": 0.07865168539325842,
+   "top5%": 0.38202247191011235,
+   "top10%": 0.5280898876404494,
+   "top20%": 0.6741573033707865,
+   "median_pct": 0.9327499823583375
+  },
+  "epss_first": {
+   "n": 13,
+   "top1%": 0.15384615384615385,
+   "top5%": 0.46153846153846156,
+   "top10%": 0.5384615384615384,
+   "top20%": 0.6923076923076923,
+   "median_pct": 0.9433954264069876
+  }
+ }
+}
